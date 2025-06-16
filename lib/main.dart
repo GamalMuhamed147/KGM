@@ -1,6 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 
-void main() {
+// شاشاتك
+import 'screens/splash_screen.dart';
+import 'screens/home_screen.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Firebase
+  await Firebase.initializeApp();
+
   runApp(const RealEstateApp());
 }
 
@@ -15,16 +25,12 @@ class RealEstateApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         primarySwatch: Colors.teal,
-        fontFamily: 'Roboto',
       ),
-      home: const Scaffold(
-        body: Center(
-          child: Text(
-            'KGM Real Estate',
-            style: TextStyle(fontSize: 24),
-          ),
-        ),
-      ),
+      initialRoute: '/',
+      routes: {
+        '/': (_) => const SplashScreen(),
+        '/home': (_) => const HomeScreen(),
+      },
     );
   }
 }

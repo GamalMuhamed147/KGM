@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "887306184337",
+    "project_id": "kgmrealestate",
+    "storage_bucket": "kgmrealestate.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:887306184337:android:62692222f98d17ae0b4130",
+        "android_client_info": {
+          "package_name": "com.example.kgm_real_estate"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDEdaxCtQl3dcc7PF4R-4HxWOXrs-LZsGk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
