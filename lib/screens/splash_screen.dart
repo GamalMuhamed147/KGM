@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:async';
 
 class SplashScreen extends StatefulWidget {
@@ -28,9 +29,16 @@ class _SplashScreenState extends State<SplashScreen>
 
     _controller.forward();
 
-    Timer(const Duration(seconds: 3), () {
+    Timer(const Duration(seconds: 3), _checkLoginStatus);
+  }
+
+  void _checkLoginStatus() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
       Navigator.of(context).pushReplacementNamed('/home');
-    });
+    } else {
+      Navigator.of(context).pushReplacementNamed('/login');
+    }
   }
 
   @override
@@ -49,15 +57,20 @@ class _SplashScreenState extends State<SplashScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Image.network(
-                'https://cdn-icons-png.flaticon.com/512/854/854878.png',
+              Image.asset(
+                'lib/assets/logo.png',
                 width: 150,
               ),
               const SizedBox(height: 20),
               const Text(
                 'KGM Real Estate',
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-              )
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Real Estate You Can Rely On',
+                style: TextStyle(fontSize: 14, color: Colors.grey),
+              ),
             ],
           ),
         ),

@@ -1,7 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'flat.dart';
+import '../models/flat.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SharjahBankScreen extends StatefulWidget {
   const SharjahBankScreen({super.key});
@@ -313,10 +314,34 @@ class _SharjahBankScreenState extends State<SharjahBankScreen>
           const SizedBox(height: 4),
           Text('💰 Rent: ${_currency.format(f.amount)}'),
           Text('🔐 S.D: ${_currency.format(f.securityDeposit)}'),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              if (f.contractUrl != null && f.contractUrl!.isNotEmpty)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.picture_as_pdf),
+                  label: const Text('Contract'),
+                  onPressed: () {
+                    launchUrl(Uri.parse(f.contractUrl!), mode: LaunchMode.externalApplication);
+                  },
+                ),
+              if (f.chequesUrl != null && f.chequesUrl!.isNotEmpty)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.receipt_long),
+                  label: const Text('Cheques'),
+                  onPressed: () {
+                    launchUrl(Uri.parse(f.chequesUrl!), mode: LaunchMode.externalApplication);
+                  },
+                ),
+            ],
+          ),
         ],
       ),
     );
   }
+
 }
 
 enum ChequeFilter { all, thisMonth, nextMonth }

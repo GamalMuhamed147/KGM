@@ -1,7 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'flat.dart'; // تأكد من المسار الصحيح للـ flat.dart
+import 'package:url_launcher/url_launcher.dart';
+import '../models/flat.dart';
 
 class AlRahaScreen extends StatefulWidget {
   const AlRahaScreen({super.key});
@@ -46,33 +47,64 @@ class _AlRahaScreenState extends State<AlRahaScreen> with TickerProviderStateMix
           final nextMonthFlats = flats.where((f) =>
           f.endDate?.year == next.year && f.endDate?.month == next.month).toList();
 
-          final showChequeWarning = StreamBuilder<QuerySnapshot>(
+          final showChequeWarnings = StreamBuilder<QuerySnapshot>(
             stream: _chequesQuery.snapshots(),
             builder: (ctx, chequeSnap) {
               if (!chequeSnap.hasData) return const SizedBox.shrink();
 
-              final nextMonth = DateTime(now.year, now.month + 1);
-              final cheques = chequeSnap.data!.docs
+              final allCheques = chequeSnap.data!.docs
                   .map((d) => d.data() as Map<String, dynamic>)
-                  .where((chq) {
-                final d = (chq['date'] as Timestamp).toDate();
-                return d.year == nextMonth.year && d.month == nextMonth.month;
+                  .toList();
+
+              final now = DateTime.now();
+              final currentMonth = DateTime(now.year, now.month);
+              final nextMonth = DateTime(now.year, now.month + 1);
+
+              final overdueCheques = allCheques.where((c) {
+                final date = (c['date'] as Timestamp).toDate();
+                final chequeMonth = DateTime(date.year, date.month);
+                return chequeMonth.isBefore(currentMonth) || chequeMonth == currentMonth;
               }).toList();
 
-              final total = cheques.fold<num>(0, (s, chq) => s + (chq['amount'] ?? 0));
+              final nextMonthCheques = allCheques.where((c) {
+                final date = (c['date'] as Timestamp).toDate();
+                final chequeMonth = DateTime(date.year, date.month);
+                return chequeMonth == nextMonth;
+              }).toList();
 
-              if (cheques.isEmpty) return const SizedBox.shrink();
+              final widgets = <Widget>[];
 
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _warningBanner(
-                  'You have ${cheques.length} cheque${cheques.length > 1 ? 's' : ''} to pay in '
-                      '${DateFormat('MMMM yyyy').format(nextMonth)} totaling ${_currency.format(total)}',
-                  Colors.red[100]!, Colors.red[700]!,
-                ),
-              );
+              if (overdueCheques.isNotEmpty) {
+                final total = overdueCheques.fold<num>(0, (s, chq) => s + (chq['amount'] ?? 0));
+                widgets.add(
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _warningBanner(
+                      'You have ${overdueCheques.length} unpaid cheque${overdueCheques.length > 1 ? 's' : ''} totaling ${_currency.format(total)}',
+                      Colors.red[100]!, Colors.red[700]!,
+                    ),
+                  ),
+                );
+              }
+
+              if (nextMonthCheques.isNotEmpty) {
+                final total = nextMonthCheques.fold<num>(0, (s, chq) => s + (chq['amount'] ?? 0));
+                widgets.add(
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _warningBanner(
+                      'Next month you have ${nextMonthCheques.length} cheque${nextMonthCheques.length > 1 ? 's' : ''} totaling ${_currency.format(total)}',
+                      Colors.blue[100]!, Colors.blue[700]!,
+                    ),
+                  ),
+                );
+              }
+
+              return Column(children: widgets);
             },
           );
+
+
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(12),
@@ -96,7 +128,7 @@ class _AlRahaScreenState extends State<AlRahaScreen> with TickerProviderStateMix
                   ),
                 if (thisMonthFlats.isNotEmpty || nextMonthFlats.isNotEmpty)
                   const SizedBox(height: 12),
-                showChequeWarning,
+                showChequeWarnings,
                 Card(
                   elevation: 2,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -203,10 +235,10 @@ class _AlRahaScreenState extends State<AlRahaScreen> with TickerProviderStateMix
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 if (monthTotal > 0 || nextTotal > 0) const SizedBox(height: 6),
                 if (monthTotal > 0)
-                  Text('👉 Pay this month: ${_currency.format(monthTotal)}',
+                  Text('🖐️ Pay this month: ${_currency.format(monthTotal)}',
                       style: const TextStyle(fontSize: 14)),
                 if (nextTotal > 0)
-                  Text('👉 Pay next month: ${_currency.format(nextTotal)}',
+                  Text('🖐️ Pay next month: ${_currency.format(nextTotal)}',
                       style: const TextStyle(fontSize: 14)),
                 const SizedBox(height: 10),
                 Row(
@@ -222,6 +254,45 @@ class _AlRahaScreenState extends State<AlRahaScreen> with TickerProviderStateMix
                     ),
                   ],
                 ),
+                const SizedBox(height: 10),
+                Row(
+                  children: const [
+                    Expanded(flex: 2, child: Text('Date', style: TextStyle(fontWeight: FontWeight.w600))),
+                    Expanded(flex: 5, child: Text('Description', style: TextStyle(fontWeight: FontWeight.w600))),
+                    Expanded(flex: 3, child: Text('Amount', textAlign: TextAlign.end, style: TextStyle(fontWeight: FontWeight.w600))),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                SizedBox(
+                  height: 3 * 60.0,
+                  child: ListView.separated(
+                    itemCount: cheques.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (_, i) {
+                      final chq = cheques[i];
+                      final date = (chq['date'] as Timestamp).toDate();
+                      final desc = chq['description'] ?? '';
+                      final amt = chq['amount'] ?? 0;
+
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(flex: 2, child: Text(DateFormat.yMMMd().format(date))),
+                                Expanded(flex: 3, child: Text(_currency.format(amt), textAlign: TextAlign.end)),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(desc),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
               ],
             );
           },
@@ -229,6 +300,7 @@ class _AlRahaScreenState extends State<AlRahaScreen> with TickerProviderStateMix
       ),
     );
   }
+
 
   List<Map<String, dynamic>> _applyFilter(List<Map<String, dynamic>> list, DateTime now, DateTime next) {
     if (_filter == ChequeFilter.thisMonth) {
@@ -279,13 +351,42 @@ class _AlRahaScreenState extends State<AlRahaScreen> with TickerProviderStateMix
           const SizedBox(height: 4),
           Text('🚪 Flat No: ${f.flatNo}'),
           const SizedBox(height: 4),
-          Text('📅 $period'),
+          Text('🗓 $period'),
           const SizedBox(height: 4),
           Text('💰 Rent: ${_currency.format(f.amount)}'),
           Text('🔐 S.D: ${_currency.format(f.securityDeposit)}'),
+          if ((f.contractUrl.isNotEmpty) ||
+              (f.chequesUrl.isNotEmpty)) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                if (f.contractUrl.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () => _openUrl(f.contractUrl),
+                    icon: const Icon(Icons.picture_as_pdf, size: 18),
+                    label: const Text('Contract'),
+                  ),
+                if (f.contractUrl.isNotEmpty && f.chequesUrl.isNotEmpty)
+                  const SizedBox(width: 8),
+                if (f.chequesUrl.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () => _openUrl(f.chequesUrl),
+                    icon: const Icon(Icons.receipt_long, size: 18),
+                    label: const Text('Cheques'),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  void _openUrl(String url) async {
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 }
 
